@@ -1,11 +1,7 @@
 import { createContext, useContext, useEffect, useRef, type ReactNode } from "react";
 import { useAuth } from "../auth/AuthProvider";
 
-/**
- * "Connect wallet" for the rest of the app. The wallet chooser itself is Stellar Wallets Kit's own
- * window. Callers can pass `onConnected`, which runs once a wallet is connected (straight away
- * if one already is).
- */
+// onConnected runs once signed in (straight away if already).
 type OnConnected = (address: string) => void;
 
 const ConnectContext = createContext<{ openConnect: (onConnected?: OnConnected) => void }>({

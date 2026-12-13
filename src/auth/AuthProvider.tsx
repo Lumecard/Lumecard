@@ -1,131 +1,81 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { StellarWalletsKit } from "@creit.tech/stellar-wallets-kit/sdk";
-import { defaultModules } from "@creit.tech/stellar-wallets-kit/modules/utils";
+import type { Provider } from "@beaconmcu/auth";
 import { errorText } from "../chain/gift";
-import { NETWORK } from "../config/network";
-import { KitEventType, Networks } from "@creit.tech/stellar-wallets-kit/types";
+import { beacon } from "../lib/beacon";
+import { useBeacon } from "../hooks/useBeacon";
 
-/**
- * "Signing in" is connecting the user's own Stellar wallet (Freighter, xBull, Lobstr and others)
- * through Stellar Wallets Kit. There is no account and no server: the wallet holds the keys, and the
- * kit remembers the connection in the browser between visits.
- */
 interface AuthState {
-  /** The kit has finished checking for a remembered connection */
   ready: boolean;
   authenticated: boolean;
-  /** Wallets have no email; kept so screens can show it when there is one */
-  email?: string;
-  /** The connected wallet's Stellar address (G...) */
   stellarAddress?: string;
-  /** Always false: wallets are not created for the user any more */
-  creatingWallet: boolean;
-  configured: boolean;
-  /** Opens the wallet chooser. Resolves with the address, or nothing if the person closed it. */
+  provider?: Provider;
   login: () => Promise<string | undefined>;
   logout: () => Promise<void>;
+  backupKey: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthState>({
-  ready: true,
+  ready: false,
   authenticated: false,
-  creatingWallet: false,
-  configured: true,
   login: async () => undefined,
   logout: async () => {},
+  backupKey: async () => {},
 });
 
 export const useAuth = () => useContext(AuthContext);
 
-/** Free project id from cloud.reown.com. Lets mobile wallets (Varial, Freighter mobile, Lobstr) connect. */
-const WALLETCONNECT_ID = import.meta.env.VITE_WALLETCONNECT_PROJECT_ID as string | undefined;
-
-let kitStarted: Promise<void> | undefined;
-function startKit(): Promise<void> {
-  kitStarted ??= (async () => {
-    const modules = defaultModules();
-    if (WALLETCONNECT_ID) {
-      // Loaded only when configured, because it is a large download.
-      const { WalletConnectModule, WalletConnectTargetChain } = await import("@creit.tech/stellar-wallets-kit/modules/wallet-connect");
-      modules.push(
-        new WalletConnectModule({
-          projectId: WALLETCONNECT_ID,
-          allowedChains: [NETWORK.isTestnet ? WalletConnectTargetChain.TESTNET : WalletConnectTargetChain.PUBLIC],
-          metadata: {
-            name: "Lumecard",
-            description: "Send crypto as a gift card",
-            url: window.location.origin,
-            icons: [`${window.location.origin}/logo.png`],
-          },
-        }),
-      );
-    }
-    StellarWalletsKit.init({ modules, network: NETWORK.isTestnet ? Networks.TESTNET : Networks.PUBLIC });
-  })();
-  return kitStarted;
-}
+// Time to wait for Beacon to restore a previous sign-in.
+const RESTORE_WAIT_MS = 2500;
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [ready, setReady] = useState(false);
-  const [address, setAddress] = useState<string>();
+  const { address, login, logout, backupKey } = useBeacon();
+  const [waited, setWaited] = useState(false);
   const [authError, setAuthError] = useState<string>();
 
   useEffect(() => {
-    let cancelled = false;
-    let offState = () => {};
-    let offDisconnect = () => {};
-
-    startKit()
-      .then(async () => {
-        if (cancelled) return;
-        offState = StellarWalletsKit.on(KitEventType.STATE_UPDATED, (e) => setAddress(e.payload.address || undefined));
-        offDisconnect = StellarWalletsKit.on(KitEventType.DISCONNECT, () => setAddress(undefined));
-        // Pick up a wallet connected on a previous visit.
-        try {
-          const { address } = await StellarWalletsKit.getAddress();
-          if (!cancelled) setAddress(address || undefined);
-        } catch {
-          /* nothing remembered */
-        }
-      })
-      .catch((e) => console.error("Wallet kit failed to start:", e))
-      .finally(() => !cancelled && setReady(true));
-
-    return () => {
-      cancelled = true;
-      offState();
-      offDisconnect();
-    };
+    const timer = setTimeout(() => setWaited(true), RESTORE_WAIT_MS);
+    return () => clearTimeout(timer);
   }, []);
 
-  const login = useCallback(async () => {
+  const signIn = useCallback(async () => {
     try {
-      await startKit();
-      const { address } = await StellarWalletsKit.authModal();
-      setAddress(address || undefined);
+      await login();
       setAuthError(undefined);
-      return address || undefined;
+      return beacon.getAddress() ?? undefined;
     } catch (e) {
-      const msg = errorText(e);
-      console.error("Wallet connect failed:", e);
-      // Closing the window without choosing is not a problem.
-      if (!/clos|cancel|dismiss|exit|abort/i.test(msg)) setAuthError(msg || "Could not connect to your wallet");
+      console.error("Sign-in failed:", e);
+      setAuthError(errorText(e) || "Could not sign you in");
       return undefined;
     }
-  }, []);
+  }, [login]);
 
-  const logout = useCallback(async () => {
+  const signOut = useCallback(async () => {
     try {
-      await StellarWalletsKit.disconnect();
+      await logout();
     } catch (e) {
-      console.error("Wallet disconnect failed:", e);
+      console.error("Sign-out failed:", e);
     }
-    setAddress(undefined);
-  }, []);
+  }, [logout]);
+
+  const backup = useCallback(async () => {
+    try {
+      await backupKey();
+    } catch (e) {
+      setAuthError(errorText(e) || "Could not open the backup");
+    }
+  }, [backupKey]);
 
   return (
     <AuthContext.Provider
-      value={{ ready, authenticated: !!address, stellarAddress: address, creatingWallet: false, configured: true, login, logout }}
+      value={{
+        ready: waited || !!address,
+        authenticated: !!address,
+        stellarAddress: address ?? undefined,
+        provider: address ? beacon.getProvider() : undefined,
+        login: signIn,
+        logout: signOut,
+        backupKey: backup,
+      }}
     >
       {children}
       {authError && (

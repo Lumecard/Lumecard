@@ -298,7 +298,6 @@ export function Preview({
 }) {
   const [revealed, setRevealed] = useState(false);
   const [opening, setOpening] = useState(false);
-  const { email } = useAuth();
   const theme = CARD_THEMES.find((t) => t.id === draft.themeId)!;
   const emailValid = /^\S+@\S+\.\S+$/.test(draft.recipientEmail);
 
@@ -327,7 +326,7 @@ export function Preview({
       {revealed && (
         <div className="mt-5 text-center text-sm">
           <p>
-            <span className="text-neutral-500">Gift from:</span> {draft.from || email || "you"}
+            <span className="text-neutral-500">Gift from:</span> {draft.from || "you"}
           </p>
           {draft.message && <p className="mt-1 italic text-neutral-600">“{draft.message}”</p>}
         </div>
@@ -623,8 +622,9 @@ export function Done({
         </p>
       )}
       <p className="mt-3 text-xs text-neutral-500">
-        Anyone with this link can claim the gift, so only share it with the person it's for. If it isn't claimed by{" "}
-        {new Date(gift.expiresAt * 1000).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}, you can take it back.
+        Anyone with this link can claim the gift, so only share it with the person it's for. It can be claimed until{" "}
+        {new Date(gift.expiresAt * 1000).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}. Until
+        someone claims it, you can cancel it from Activity in your wallet panel and get it back.
       </p>
 
       <div className="mt-6 space-y-3">

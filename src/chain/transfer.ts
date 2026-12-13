@@ -73,7 +73,7 @@ export async function sendPaymentOnChain(opts: {
     ? Operation.payment({ destination, asset, amount })
     : Operation.createAccount({ destination, startingBalance: amount });
 
-  const tx = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: NETWORK.passphrase }).addOperation(op).setTimeout(120).build();
+  const tx = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: NETWORK.passphrase }).addOperation(op).setTimeout(300).build();
   const signed = TransactionBuilder.fromXDR(await opts.sign(tx.toXDR()), NETWORK.passphrase);
 
   try {

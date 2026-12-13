@@ -109,22 +109,22 @@ const FEATURES = [
 ];
 
 const STEPS = [
-  { n: "01", title: "Connect a wallet", body: "Use Freighter, xBull, Lobstr, Albedo and more. Nothing to sign up for." },
+  { n: "01", title: "Sign in", body: "Sign in with Google and get a Stellar wallet straight away. No extension, no recovery phrase." },
   { n: "02", title: "Choose what to do", body: "Deposit, send, or create a gift. Pick the token and the amount." },
-  { n: "03", title: "Confirm in your wallet", body: "You approve each action yourself. Lumecard never holds your funds." },
+  { n: "03", title: "Confirm in your wallet", body: "You approve each action yourself. Lumecard never holds your funds or sees your key." },
 ];
 
 const COMPARE: { other: string; ours: string }[] = [
   { other: "Gifts need the other person to share an address first", ours: "Share a link. They claim it, even with an empty wallet" },
   { other: "Funds sent to a wrong address are gone", ours: "Gifts sit in a smart contract and return to you if unclaimed" },
   { other: "Hidden fees you find out about later", ours: "One clear fee, 1.5% on gifts, shown before you confirm" },
-  { other: "A new account and password for every app", ours: "Your wallet is your sign-in. No Lumecard account" },
+  { other: "A new account and password for every app", ours: "Sign in with Google. No Lumecard password to remember" },
 ];
 
 const STATS = [
   { value: "1.5%", label: "Flat fee on gifts" },
   { value: "3", label: "Stellar tokens: XLM, USDC, EURC" },
-  { value: "0", label: "Accounts or passwords to manage" },
+  { value: "0", label: "Passwords or recovery phrases to manage" },
 ];
 
 const FAQ = [
@@ -134,7 +134,7 @@ const FAQ = [
   },
   {
     q: "Do I need to create an account?",
-    a: "No. You connect a Stellar wallet such as Freighter or xBull. Lumecard does not store passwords and cannot move your funds.",
+    a: "No Lumecard account. You sign in with Google and get your own Stellar wallet. Its key stays inside that wallet: Lumecard never sees it and cannot move your funds.",
   },
   {
     q: "What happens if a gift is never claimed?",
@@ -151,8 +151,8 @@ const FAQ = [
       : "Yes. This runs on the live Stellar network, so the tokens have real value. Start with a small amount.",
   },
   {
-    q: "Which wallets work?",
-    a: "Browser wallets such as Freighter, xBull, Albedo, Hana and Rabet work today. Mobile wallets are being added.",
+    q: "Do I need to install a wallet?",
+    a: "No. A wallet is created for you when you sign in, so there is nothing to install. You can back up its key from the wallet panel at any time.",
   },
 ];
 

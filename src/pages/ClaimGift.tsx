@@ -45,7 +45,7 @@ function ClaimPanel({
   giftKeyHex: string;
   onClaimed: (tx: string) => void;
 }) {
-  const { authenticated, stellarAddress, creatingWallet } = useAuth();
+  const { authenticated, stellarAddress } = useAuth();
   const { openConnect } = useConnectWallet();
   const { loading, funded, amounts, refresh } = useBalances();
   const enable = useEnableTokens();
@@ -87,16 +87,15 @@ function ClaimPanel({
     return (
       <>
         <button onClick={() => openConnect()} className={button}>
-          Connect wallet to claim
+          Sign in to claim
         </button>
         <p className="mt-3 text-center text-xs text-neutral-500">
-          You need a Stellar wallet such as Freighter, xBull or Lobstr, set to the test network. Don't have one yet? Install one and create a
-          wallet, then come back to this page. It doesn't need any money in it.
+          Sign in with Google and you get a Stellar wallet straight away. No app to install and no recovery phrase to write down.
         </p>
       </>
     );
   }
-  if (creatingWallet || !stellarAddress || loading) return <Notice>Getting your wallet ready…</Notice>;
+  if (!stellarAddress || loading) return <Notice>Getting your wallet ready…</Notice>;
 
   if (!funded && purse === undefined) return <Notice>Checking your gift…</Notice>;
 
@@ -209,7 +208,6 @@ function ClaimPanel({
 
 export default function ClaimGift() {
   const { hash } = useLocation();
-  const { configured } = useAuth();
   const [stage, setStage] = useState<"wrapped" | "opened">("wrapped");
   const [opening, setOpening] = useState(false);
   const [claimedTx, setClaimedTx] = useState<string>();
@@ -332,10 +330,8 @@ export default function ClaimGift() {
                   <p className="font-semibold text-fg">This gift is no longer available</p>
                   <p className="mt-1">It has already been claimed, or the sender took it back.</p>
                 </Notice>
-              ) : configured ? (
-                <ClaimPanel gift={gift} asset={asset} secret={secret} giftKeyHex={giftKeyHex} onClaimed={setClaimedTx} />
               ) : (
-                <Notice>Sign-in isn't set up yet, so gifts can't be claimed here.</Notice>
+                <ClaimPanel gift={gift} asset={asset} secret={secret} giftKeyHex={giftKeyHex} onClaimed={setClaimedTx} />
               )}
             </div>
           </div>

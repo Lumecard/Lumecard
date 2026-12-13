@@ -371,7 +371,8 @@ export default function App() {
             <Note>
               Changing data needs a signature. For a call like <Mono>increment</Mono>, the user's wallet must sign the transaction. Pass a{" "}
               <Mono>signTransaction</Mono> function when you create the client, then call <Mono>await tx.signAndSend()</Mono>. For wallets, use{" "}
-              <Mono>@creit.tech/stellar-wallets-kit</Mono> (Freighter, xBull, Lobstr and others), which this project uses. The generated <Mono>counter-client/README.md</Mono> shows the exact calls for your contract.
+              <Mono>@beaconmcu/auth</Mono> (Google sign-in with a built-in wallet), which this project uses: its{" "}
+              <Mono>signTransaction</Mono> fits straight in. The generated <Mono>counter-client/README.md</Mono> shows the exact calls for your contract.
             </Note>
             <P>When you deploy a new contract, paste its new address into the client. Keep it in one place, for example a config file.</P>
           </Section>
@@ -413,8 +414,8 @@ npm run dev
 `}
             />
             <P>
-              There is nothing to configure: no account or key is needed. Install a Stellar wallet extension such as Freighter or xBull, set it to
-              the test network, and use <Mono>Connect wallet</Mono> in the app.
+              One setting is needed: put your Beacon Client ID (from the Beacon dashboard) in <Mono>client/.env</Mono> as{" "}
+              <Mono>VITE_BEACON_CLIENT_ID</Mono>. Then use <Mono>Sign in</Mono> in the app. No browser extension is needed.
             </P>
             <P>Test and build the contract:</P>
             <Code

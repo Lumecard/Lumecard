@@ -12,12 +12,13 @@ import { getSavedLink } from "../lib/savedLinks";
 const STATUS: Record<GiftStatus, { label: string; hint: string; cls: string }> = {
   waiting: { label: "Waiting", hint: "Not claimed yet", cls: "bg-brand-50 text-brand-700" },
   expired: { label: "Expired", hint: "You can take it back", cls: "bg-neutral-100 text-neutral-600" },
-  done: { label: "Completed", hint: "Claimed or returned", cls: "bg-neutral-100 text-neutral-600" },
+  done: { label: "Completed", hint: "Claimed or cancelled", cls: "bg-neutral-100 text-neutral-600" },
 };
 
 function Row({ gift, wallet, onChanged }: { gift: SentGift; wallet: string; onChanged: () => void }) {
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string>();
   const signer = useWalletSigner();
   const { refresh } = useBalances();
@@ -30,6 +31,7 @@ function Row({ gift, wallet, onChanged }: { gift: SentGift; wallet: string; onCh
   // Returns the gift to the sender, and the recipient's wallet XLM too if the sender had set some aside.
   const takeBack = async () => {
     if (!signer) return;
+    setConfirming(false);
     setBusy(true);
     setError(undefined);
     try {
@@ -73,10 +75,34 @@ function Row({ gift, wallet, onChanged }: { gift: SentGift; wallet: string; onCh
           >
             {busy ? "Taking back…" : "Take back"}
           </button>
+        ) : gift.status === "waiting" ? (
+          <button
+            onClick={() => setConfirming(true)}
+            disabled={busy || confirming || !signer}
+            className="rounded-full border border-neutral-200 px-3 py-1.5 text-xs font-semibold text-neutral-600 disabled:opacity-60"
+          >
+            {busy ? "Cancelling…" : "Cancel"}
+          </button>
         ) : (
           <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${s.cls}`}>{s.label}</span>
         )}
       </div>
+      {confirming && (
+        <div className="mt-2 flex items-center justify-between gap-3 rounded-xl bg-neutral-100 px-3 py-2 text-xs text-neutral-600">
+          <span>Cancel this gift? The link stops working and the {asset.symbol} comes back to you. The 1.5% fee isn't returned.</span>
+          <span className="flex shrink-0 gap-2">
+            <button onClick={() => setConfirming(false)} className="rounded-full px-2.5 py-1 font-semibold">
+              Keep
+            </button>
+            <button
+              onClick={takeBack}
+              className="rounded-full bg-ink px-2.5 py-1 font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25),inset_0_-2px_0_rgba(0,0,0,0.4)]"
+            >
+              Cancel gift
+            </button>
+          </span>
+        </div>
+      )}
       {error && <p className="mt-2 break-words text-xs text-red-600">{error}</p>}
     </div>
   );

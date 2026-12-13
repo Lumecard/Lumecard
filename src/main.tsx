@@ -9,7 +9,7 @@ function ConfigProblem() {
     <div className="grid min-h-screen place-items-center bg-[#0e0d12] px-4 text-white">
       <div className="w-full max-w-lg rounded-3xl bg-[#17161c] p-6">
         <h1 className="text-xl font-semibold">Lumecard is not set up</h1>
-        <p className="mt-2 text-sm text-neutral-400">These settings are missing or wrong. Fix them in the environment variables and redeploy. See .env.example.</p>
+        <p className="mt-2 text-sm text-neutral-400">These settings are missing or wrong. Fix them in the environment variables and redeploy. See .env.</p>
         <ul className="mt-4 space-y-1.5 font-mono text-xs text-orange-400">
           {CONFIG_ERRORS.map((e) => (
             <li key={e}>{e}</li>

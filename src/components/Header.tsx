@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowDownToLine, ArrowLeft, Check, ChevronDown, Copy, Eye, EyeOff, LogOut, Send, X } from "lucide-react";
+import { ArrowDownToLine, ArrowLeft, Check, ChevronDown, Copy, Eye, EyeOff, KeyRound, LogOut, Send, X } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Logo } from "./Logo";
 import { useDeposit } from "./DepositModal";
@@ -25,7 +25,7 @@ function WalletPanel({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
   const { openDeposit } = useDeposit();
   const { openWithdraw } = useWithdraw();
-  const { stellarAddress, logout } = useAuth();
+  const { stellarAddress, provider, logout, backupKey } = useAuth();
   const { totalUsd, amounts } = useBalances();
 
   useEffect(() => {
@@ -89,14 +89,24 @@ function WalletPanel({ onClose }: { onClose: () => void }) {
             >
               <Send className="h-4 w-4" /> Send
             </button>
+            {provider === "beacon" && (
+              <button
+                onClick={() => void backupKey()}
+                aria-label="Back up key"
+                title="Back up key"
+                className="grid h-9 w-9 place-items-center rounded-full border border-white/[0.08] text-white"
+              >
+                <KeyRound className="h-4 w-4" />
+              </button>
+            )}
             <button
               onClick={async () => {
                 onClose();
                 await logout();
                 navigate("/");
               }}
-              aria-label="Disconnect"
-              title="Disconnect"
+              aria-label="Sign out"
+              title="Sign out"
               className="grid h-9 w-9 place-items-center rounded-full border border-white/[0.08] text-white"
             >
               <LogOut className="h-4 w-4" />
@@ -195,7 +205,7 @@ export function Header({ landing }: { signedIn?: boolean; landing?: boolean }) {
             onClick={() => openConnect()}
             className="whitespace-nowrap rounded-full bg-ink px-3.5 py-1.5 text-sm font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25),inset_0_-2px_0_rgba(0,0,0,0.4)] sm:px-4"
           >
-            Connect wallet
+            Sign in
           </button>
         )}
       </div>

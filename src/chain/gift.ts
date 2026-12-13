@@ -14,6 +14,7 @@ import {
   xdr,
 } from "@stellar/stellar-sdk";
 import { NETWORK } from "../config/network";
+import { BeaconError } from "@beaconmcu/auth";
 
 /**
  * Creating and claiming gifts on the Lumecard contract (Stellar testnet).
@@ -109,6 +110,7 @@ export function errorText(e: unknown): string {
 }
 
 export function friendlyError(e: unknown): string {
+  if (e instanceof BeaconError && e.code === -4) return "You cancelled the request in your wallet.";
   // Classic (non-contract) transactions are rejected with result codes.
   const codes = (e as { response?: { data?: { extras?: { result_codes?: { operations?: string[]; transaction?: string } } } } })?.response?.data
     ?.extras?.result_codes;
@@ -131,7 +133,7 @@ export function friendlyError(e: unknown): string {
   if (/txTooLate|txTooEarly/.test(msg)) return "That took too long. Please try again.";
   if (/Error\(Contract, #5\)/.test(msg)) return "This gift has already been claimed or returned.";
   if (/Error\(Contract, #6\)/.test(msg)) return "This gift has expired.";
-  if (/Error\(Contract, #7\)/.test(msg)) return "This gift hasn't expired yet.";
+  if (/Error\(Contract, #5\)/.test(msg)) return "This gift was already claimed or cancelled.";
   if (/trustline entry is missing/i.test(msg)) return "Your wallet needs to enable this token first.";
   if (/account not found|not found/i.test(msg) && /account/i.test(msg)) return "Your wallet isn't active yet. Send it a little XLM first.";
   if (/insufficient|underfunded|balance is not sufficient/i.test(msg)) return "Not enough balance in your wallet.";
@@ -140,11 +142,19 @@ export function friendlyError(e: unknown): string {
 
 /** Signs with the wallet, submits, and waits for the network to confirm. Returns the tx hash. */
 async function signAndSend(server: rpc.Server, built: ReturnType<TransactionBuilder["build"]>, sign: SignTx): Promise<string> {
-  // Asks the network to work out fees and resources; throws a readable error if the call would fail.
-  const prepared = await server.prepareTransaction(built);
+  const sim = await server.simulateTransaction(built);
+  if (rpc.Api.isSimulationError(sim)) throw new Error(sim.error);
+  if (rpc.Api.isSimulationRestore(sim)) throw new Error("The contract data has expired: restore it first, then try again");
+  const prepared = rpc.assembleTransaction(built, sim).build();
   const tx = await signWithWallet(prepared, sign);
 
-  const sent = await server.sendTransaction(tx);
+  // TRY_AGAIN_LATER: the network is busy, send the same signed transaction again.
+  let sent = await server.sendTransaction(tx);
+  for (let i = 0; i < 5 && sent.status === "TRY_AGAIN_LATER"; i++) {
+    await sleep(2000);
+    sent = await server.sendTransaction(tx);
+  }
+  if (sent.status === "TRY_AGAIN_LATER") throw new Error("The network is busy. Please try again in a moment.");
   if (sent.status === "ERROR") {
     // The network says why in a result code, e.g. "txBadSeq" or "txBadAuth".
     let code = "";
@@ -170,7 +180,8 @@ async function signAndSend(server: rpc.Server, built: ReturnType<TransactionBuil
     if (res.status === "FAILED") throw new Error("The transaction failed on the network");
     await sleep(1000);
   }
-  throw new Error("Timed out waiting for the network. Check your balance before trying again.");
+  // Still NOT_FOUND: the result is unknown, so never send a new transaction for it.
+  throw new Error(`Still waiting for the network. Check this transaction before trying again: ${NETWORK.explorerTx(sent.hash)}`);
 }
 
 export async function createGiftOnChain(opts: {
@@ -205,7 +216,7 @@ export async function createGiftOnChain(opts: {
   );
   const built = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: NETWORK.passphrase })
     .addOperation(call)
-    .setTimeout(120)
+    .setTimeout(300)
     .build();
 
   const txHash = await signAndSend(server, built, opts.sign);
@@ -258,7 +269,7 @@ export async function claimGiftOnChain(opts: { recipient: string; secret: string
   const call = contract.call("claim", xdr.ScVal.scvBytes(giftKey), recipientScVal, xdr.ScVal.scvBytes(giftSignature));
   const built = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: NETWORK.passphrase })
     .addOperation(call)
-    .setTimeout(120)
+    .setTimeout(300)
     .build();
 
   return { txHash: await signAndSend(server, built, opts.sign) };
@@ -309,7 +320,7 @@ export async function fundPurseOnChain(opts: { sender: string; giftSecret: strin
   const tx = new TransactionBuilder(await h.loadAccount(opts.sender), { fee: BASE_FEE, networkPassphrase: NETWORK.passphrase })
     .addOperation(Operation.createAccount({ destination: purse.publicKey(), startingBalance: PURSE_FUNDING }))
     .addOperation(Operation.setOptions({ source: purse.publicKey(), signer: { ed25519PublicKey: opts.sender, weight: 1 } }))
-    .setTimeout(120)
+    .setTimeout(300)
     .build();
   // The wallet signs first; then the purse's own key signs for the operation that changes the purse.
   const signed = await signWithWallet(tx, opts.sign);
@@ -335,7 +346,7 @@ export async function activateWalletFromPurse(opts: { giftSecret: string; recipi
   const tx = builder
     .addOperation(Operation.createAccount({ destination: opts.recipient, startingBalance: "1" }))
     .addOperation(Operation.accountMerge({ destination: opts.recipient })) // everything left goes to the recipient
-    .setTimeout(120)
+    .setTimeout(300)
     .build();
   tx.sign(purse);
   await h.submitTransaction(tx);
@@ -348,20 +359,20 @@ export async function recoverPurseOnChain(opts: { sender: string; giftKeyHex: st
   if ((await getPurseBalance(opts.giftKeyHex)) === null) return false;
   const tx = new TransactionBuilder(await h.loadAccount(opts.sender), { fee: BASE_FEE, networkPassphrase: NETWORK.passphrase })
     .addOperation(Operation.accountMerge({ source: purseAddress, destination: opts.sender }))
-    .setTimeout(120)
+    .setTimeout(300)
     .build();
   await h.submitTransaction(await signWithWallet(tx, opts.sign));
   return true;
 }
 
-/** Sender takes an expired, unclaimed gift back (and the purse's XLM, if there is one). */
+/** Sender cancels an unclaimed gift, before or after expiry (and takes back the purse's XLM, if there is one). */
 export async function takeBackGiftOnChain(opts: { sender: string; giftKeyHex: string; sign: SignTx }): Promise<void> {
   const server = new rpc.Server(SOROBAN_RPC_URL);
   const account = await server.getAccount(opts.sender);
   const call = new Contract(GIFT_CONTRACT).call("refund", xdr.ScVal.scvBytes(asArg(fromHex(opts.giftKeyHex))));
   const built = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: NETWORK.passphrase })
     .addOperation(call)
-    .setTimeout(120)
+    .setTimeout(300)
     .build();
   await signAndSend(server, built, opts.sign);
   await recoverPurseOnChain(opts);

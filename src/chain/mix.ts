@@ -2,6 +2,7 @@ import { Asset, BASE_FEE, Horizon, Operation, StrKey, TransactionBuilder } from 
 import { HORIZON_URL, TOKEN_ISSUERS, type SignTx } from "./gift";
 import { getAsset } from "../data/assets";
 import { NETWORK } from "../config/network";
+import { BeaconError } from "@beaconmcu/auth";
 
 /**
  * Mix: spend USDC and receive a blend of XLM, USDC and EURC, in ONE transaction.
@@ -158,6 +159,7 @@ export async function quoteMix(opts: { totalUsdc: number; legs: MixLeg[]; slippa
 
 /** Pulls the useful part out of a Horizon rejection. */
 function mixError(e: unknown): string {
+  if (e instanceof BeaconError && e.code === -4) return "You cancelled in your wallet.";
   const codes = (e as { response?: { data?: { extras?: { result_codes?: { operations?: string[]; transaction?: string } } } } })?.response?.data
     ?.extras?.result_codes;
   const ops = codes?.operations ?? [];
@@ -254,7 +256,7 @@ export async function buyMixOnChain(opts: { source: string; recipient: string; q
     }
   }
 
-  const tx = builder.setTimeout(120).build();
+  const tx = builder.setTimeout(300).build();
   try {
     const signed = TransactionBuilder.fromXDR(await opts.sign(tx.toXDR()), NETWORK.passphrase);
     const res = await server.submitTransaction(signed);

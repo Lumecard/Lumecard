@@ -26,7 +26,7 @@ arrive. It never holds keys and never sends anything.
 | `ChainDeposit.tsx` | The "USDC from ..." screen shown in the Deposit window. |
 | `index.ts` | What other parts of the app import. |
 
-## Settings (client/.env, see .env.example)
+## Settings (client/.env)
 
 - `VITE_DEPOSIT_FACTORY` the factory contract. Leave empty to hide the feature.
 - `VITE_DEPOSIT_CHAIN` `base-sepolia` (default on testnet) or `base` (default on mainnet).

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "./AuthProvider";
 
-/** Gate for pages that need a connected wallet: waits for the kit, sends visitors without one home. */
+/** Gate for pages that need a connected wallet: waits for Beacon, sends visitors without one home. */
 export function RequireAuth({ children }: { children: ReactNode }) {
   const { ready, authenticated } = useAuth();
   if (!ready) {

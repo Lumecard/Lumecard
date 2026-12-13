@@ -1,7 +1,7 @@
 import { Networks, StrKey } from "@stellar/stellar-sdk";
 
 /**
- * Every network-specific value lives here, and comes from environment variables (see .env.example).
+ * Every network-specific value lives here, and comes from environment variables (see .env).
  *
  * VITE_STELLAR_NETWORK=testnet (the default) works with no other setting.
  * VITE_STELLAR_NETWORK=mainnet refuses to start until every value below is set, so a missing
@@ -57,6 +57,10 @@ function value(key: string, check: Check, testnetValue: string, mainnetValue = "
     CONFIG_ERRORS.push(`${key} is not a valid ${check === "url" ? "https address" : check === "contract" ? "contract id (starts with C)" : "account (starts with G)"}`);
   }
   return v;
+}
+
+if (!env.VITE_BEACON_CLIENT_ID?.trim()) {
+  CONFIG_ERRORS.push("VITE_BEACON_CLIENT_ID is not set (copy the Client ID from the Beacon dashboard)");
 }
 
 const feeAddress = value("VITE_FEE_ADDRESS", "account", TESTNET.feeAddress);

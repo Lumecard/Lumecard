@@ -41,7 +41,7 @@ export function useEnableTokens() {
 
         const builder = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: NETWORK.passphrase });
         for (const asset of targets) builder.addOperation(Operation.changeTrust({ asset }));
-        const tx = builder.setTimeout(120).build();
+        const tx = builder.setTimeout(300).build();
 
         const signed = TransactionBuilder.fromXDR(await sign(tx.toXDR()), NETWORK.passphrase);
         await server.submitTransaction(signed);

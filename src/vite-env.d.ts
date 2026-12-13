@@ -15,7 +15,7 @@ interface ImportMetaEnv {
   readonly VITE_DEPOSIT_CHAIN?: string;
   readonly VITE_DEPOSIT_RPC_URL?: string;
   readonly VITE_DEPOSIT_RELAYER_URL?: string;
-  readonly VITE_WALLETCONNECT_PROJECT_ID?: string;
+  readonly VITE_BEACON_CLIENT_ID: string;
   readonly VITE_BACKEND_URL?: string;
 }
 
